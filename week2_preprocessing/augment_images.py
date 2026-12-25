@@ -1,4 +1,3 @@
-
 from pathlib import Path
 import pandas as pd
 import cv2
@@ -7,13 +6,19 @@ project = Path("D:/Brain Tumor Detection_Brainy Beam")
 dataset = project / "brisc2025"
 folder = project / "week2_preprocessing"
 
-processed = folder / "processed"
-output = folder / "augmented"
+output = folder / "augmented_train_only"
+manifest = pd.read_csv(folder / "final_split_manifest.csv")
 
 SIZE = (256, 256)
 
+versions = [
+    ("rot-10", -10, False),
+    ("rot10", 10, False),
+    ("flip", 0, True)
+]
 
-# Apply identical spatial transformations
+
+# Apply spatial transformation
 def transform(image, angle, flip, is_mask=False):
 
     height, width = image.shape[:2]
@@ -44,18 +49,13 @@ def transform(image, angle, flip, is_mask=False):
     return result
 
 
-# Save original and augmented images
+# Save only augmented variants
 def save_versions(image, destination, is_mask=False):
 
-    destination.parent.mkdir(parents=True, exist_ok=True)
-
-    cv2.imwrite(str(destination), image)
-
-    versions = [
-        ("rot-10", -10, False),
-        ("rot10", 10, False),
-        ("flip", 0, True)
-    ]
+    destination.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
 
     for suffix, angle, flip in versions:
 
@@ -70,27 +70,41 @@ def save_versions(image, destination, is_mask=False):
             f"{destination.stem}_{suffix}{destination.suffix}"
         )
 
-        cv2.imwrite(str(new_path), augmented)
+        if not cv2.imwrite(str(new_path), augmented):
+            raise RuntimeError(f"Cannot save: {new_path}")
 
 
 # --------------------------------
 # 1. CLASSIFICATION AUGMENTATION
 # --------------------------------
 
-classification_folder = processed / "classification" / "train"
+classification = manifest[
+    (manifest["task"] == "classification") &
+    (manifest["new_split"] == "train")
+]
 
 classification_count = 0
 
-for source in classification_folder.rglob("*.jpg"):
+for _, row in classification.iterrows():
 
-    image = cv2.imread(str(source))
+    image_path = dataset / row["relative_path"]
+
+    image = cv2.imread(str(image_path))
 
     if image is None:
-        continue
+        raise RuntimeError(f"Cannot read: {image_path}")
 
-    relative = source.relative_to(classification_folder)
+    image = cv2.resize(
+        image,
+        SIZE,
+        interpolation=cv2.INTER_AREA
+    )
 
-    destination = output / "classification" / "train" / relative
+    destination = (
+        output / "classification" /
+        row["tumor_label"] /
+        row["filename"]
+    )
 
     save_versions(image, destination)
 
@@ -98,62 +112,75 @@ for source in classification_folder.rglob("*.jpg"):
 
 
 # --------------------------------
-# 2. SEGMENTATION IMAGE-MASK PAIRS
+# 2. SEGMENTATION AUGMENTATION
 # --------------------------------
-
-manifest = pd.read_csv(folder / "clean_manifest.csv")
 
 seg_images = manifest[
     (manifest["task"] == "segmentation") &
     (manifest["is_mask"] == False) &
-    (manifest["split"] == "train")
+    (manifest["new_split"] == "train")
 ]
 
 seg_masks = manifest[
     (manifest["task"] == "segmentation") &
     (manifest["is_mask"] == True) &
-    (manifest["split"] == "train")
+    (manifest["new_split"] == "train")
 ]
+
+# Create a dictionary for faster mask matching
+mask_lookup = {
+    row["linked_image"]: row
+    for _, row in seg_masks.iterrows()
+}
 
 segmentation_count = 0
 
 for _, image_row in seg_images.iterrows():
 
+    image_path = dataset / image_row["relative_path"]
+
     image = cv2.imread(
-        str(dataset / image_row["relative_path"]),
+        str(image_path),
         cv2.IMREAD_COLOR
     )
 
-    if image is None:
-        continue
+    mask_row = mask_lookup.get(
+        image_row["relative_path"]
+    )
 
-    # Find the exact linked mask
-    mask_row = seg_masks[
-        seg_masks["linked_image"] == image_row["relative_path"]
-    ]
+    if mask_row is None:
+        raise RuntimeError(
+            f"Mask missing: {image_row['filename']}"
+        )
 
-    if mask_row.empty:
-        print("Mask missing:", image_row["filename"])
-        continue
-
-    mask_path = dataset / mask_row.iloc[0]["relative_path"]
+    mask_path = dataset / mask_row["relative_path"]
 
     mask = cv2.imread(
         str(mask_path),
         cv2.IMREAD_GRAYSCALE
     )
 
-    if mask is None:
-        print("Cannot read mask:", mask_path)
-        continue
+    if image is None or mask is None:
+        raise RuntimeError(
+            f"Cannot read pair: {image_path}"
+        )
 
     if image.shape[:2] != mask.shape[:2]:
-        print("Dimension mismatch:", image_row["filename"])
-        continue
+        raise RuntimeError(
+            f"Dimension mismatch: {image_row['filename']}"
+        )
 
-    # Resize both to the same dimensions
-    image = cv2.resize(image, SIZE, interpolation=cv2.INTER_AREA)
-    mask = cv2.resize(mask, SIZE, interpolation=cv2.INTER_NEAREST)
+    image = cv2.resize(
+        image,
+        SIZE,
+        interpolation=cv2.INTER_AREA
+    )
+
+    mask = cv2.resize(
+        mask,
+        SIZE,
+        interpolation=cv2.INTER_NEAREST
+    )
 
     image_destination = (
         output / "segmentation" / "images" /
@@ -162,20 +189,39 @@ for _, image_row in seg_images.iterrows():
 
     mask_destination = (
         output / "segmentation" / "masks" /
-        mask_row.iloc[0]["filename"]
+        mask_row["filename"]
     )
 
-    # Same transformations are applied to both
-    save_versions(image, image_destination, is_mask=False)
-    save_versions(mask, mask_destination, is_mask=True)
+    save_versions(
+        image,
+        image_destination,
+        is_mask=False
+    )
+
+    save_versions(
+        mask,
+        mask_destination,
+        is_mask=True
+    )
 
     segmentation_count += 1
 
 
-print("\n========== CORRECTED AUGMENTATION ==========")
-print("Classification training images:", classification_count)
-print("Segmentation MRI-mask pairs:", segmentation_count)
-print("Augmentations per image: 3")
+# --------------------------------
+# 3. FINAL RESULTS
+# --------------------------------
+
+print("\n========== TRAIN-ONLY AUGMENTATION ==========")
+
+print("Classification originals:", classification_count)
+print("Classification variants:", classification_count * 3)
+
+print("Segmentation original pairs:", segmentation_count)
+print("Segmentation augmented pairs:", segmentation_count * 3)
+
+print("Image size: 256 x 256")
 print("Mask interpolation: Nearest neighbour")
-print("Test images: Not modified")
-print("Output folder:", output)
+print("Validation images augmented: 0")
+print("Test images augmented: 0")
+
+print("Saved in:", output)
