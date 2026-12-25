@@ -1,0 +1,10 @@
+MRI_filename,mask_filename,mask_pixels,mask_path
+brisc2025_train_01210_me_ax_t1.jpg,brisc2025_train_01210_me_ax_t1.png,5081,D:\Brain Tumor Detection_Brainy Beam\brisc2025\segmentation_task\train\masks\brisc2025_train_01210_me_ax_t1.png
+brisc2025_train_01304_me_ax_t1.jpg,brisc2025_train_01304_me_ax_t1.png,760,D:\Brain Tumor Detection_Brainy Beam\brisc2025\segmentation_task\train\masks\brisc2025_train_01304_me_ax_t1.png
+brisc2025_train_03705_pi_ax_t1.jpg,brisc2025_train_03705_pi_ax_t1.png,2895,D:\Brain Tumor Detection_Brainy Beam\brisc2025\segmentation_task\train\masks\brisc2025_train_03705_pi_ax_t1.png
+brisc2025_train_03749_pi_ax_t1.jpg,brisc2025_train_03749_pi_ax_t1.png,4102,D:\Brain Tumor Detection_Brainy Beam\brisc2025\segmentation_task\train\masks\brisc2025_train_03749_pi_ax_t1.png
+brisc2025_train_04176_pi_co_t1.jpg,brisc2025_train_04176_pi_co_t1.png,4809,D:\Brain Tumor Detection_Brainy Beam\brisc2025\segmentation_task\train\masks\brisc2025_train_04176_pi_co_t1.png
+brisc2025_train_04177_pi_co_t1.jpg,brisc2025_train_04177_pi_co_t1.png,4809,D:\Brain Tumor Detection_Brainy Beam\brisc2025\segmentation_task\train\masks\brisc2025_train_04177_pi_co_t1.png
+brisc2025_train_04178_pi_co_t1.jpg,brisc2025_train_04178_pi_co_t1.png,4809,D:\Brain Tumor Detection_Brainy Beam\brisc2025\segmentation_task\train\masks\brisc2025_train_04178_pi_co_t1.png
+brisc2025_train_04194_pi_co_t1.jpg,brisc2025_train_04194_pi_co_t1.png,1628,D:\Brain Tumor Detection_Brainy Beam\brisc2025\segmentation_task\train\masks\brisc2025_train_04194_pi_co_t1.png
+brisc2025_train_04218_pi_co_t1.jpg,brisc2025_train_04218_pi_co_t1.png,5226,D:\Brain Tumor Detection_Brainy Beam\brisc2025\segmentation_task\train\masks\brisc2025_train_04218_pi_co_t1.png
